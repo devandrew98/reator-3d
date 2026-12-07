@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reator em batelada — projeto 3D</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700&display=swap">
+<style>
+/*
+VOICE: folha técnica de engenharia — direta, precisa, sem enfeite.
+IDEA: prancha de projeto mecânico viva: o modelo no centro e a ficha da peça ao lado, que vira editor.
+PICTURE: o próprio reator em 3D, girando 360°, com peças clicáveis, móveis e redimensionáveis.
+COLOUR and TYPE: grafite de estúdio, alumínio, amarelo das peças impressas como único acento; Barlow Condensed + Barlow.
+LAYOUT: visualizador em faixa larga com painel lateral (ficha/editor); abaixo, leitura em coluna.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3f4f5,#111316);--ink:light-dark(#15181c,#e8ebee);--mute:light-dark(#59616a,#9ba4ae);
+  --line:light-dark(#d8dce0,#2a2f36);--card:light-dark(#ffffff,#181b1f);--acc:#f2c230;
+  --stage:#15181c;--stage2:#0c0e10;--sInk:#e9ecef;--sMute:#9aa3ad}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;text-wrap:balance;margin:0}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+header{background:var(--stage);color:var(--sInk);padding:22px max(5vw,16px) 18px}
+header .in{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:end;justify-content:space-between}
+header h1{font-size:clamp(32px,4.4vw,48px)}
+header p{margin:4px 0 0;color:var(--sMute);font-size:15px}
+.badge{font:600 13px Barlow;color:#15181c;background:var(--acc);padding:4px 10px;border-radius:3px;white-space:nowrap}
+/* palco */
+.stage{background:radial-gradient(120% 90% at 50% 20%,#262b31 0%,var(--stage) 55%,var(--stage2) 100%);color:var(--sInk);position:relative}
+.stageGrid{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr) 380px}
+#view{position:relative;height:min(78vh,800px);min-height:480px;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tools{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.tools button,.chips button,.stage .btn{pointer-events:auto;font:500 14px Barlow;min-height:40px;padding:0 13px;border-radius:4px;border:1px solid #3a414a;background:rgba(20,23,27,.8);color:var(--sInk);cursor:pointer;backdrop-filter:blur(6px)}
+.tools button[aria-pressed=true],.chips button[aria-pressed=true],.stage .btn.pri{background:var(--acc);color:#15181c;border-color:var(--acc)}
+.tools button:disabled{opacity:.4;cursor:default}
+.tools .sep{width:8px}
+#etools{display:none;gap:6px;flex-wrap:wrap;width:100%}
+.editing #etools{display:flex}
+#bEdit[aria-pressed=true]{background:#2f6fe0;border-color:#2f6fe0;color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+#phase,#toast{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);font:600 15px Barlow;background:rgba(12,14,16,.88);border-left:3px solid var(--acc);padding:8px 12px;display:none}
+#toast{left:auto;right:12px;border-left-color:#2f6fe0}
+#banner{position:absolute;left:50%;top:110px;transform:translateX(-50%);width:min(520px,calc(100% - 24px));background:#0c0e10;border:1px solid var(--acc);border-radius:6px;padding:12px 14px;display:none;font-size:15px}
+#banner .row{margin-top:8px}
+#tip{position:absolute;pointer-events:none;font:500 13px Barlow;background:#0c0e10;color:#fff;padding:4px 8px;border-radius:3px;display:none;white-space:nowrap}
+#load{position:absolute;inset:0;display:grid;place-items:center;color:var(--sMute);font-size:15px}
+.hint{position:absolute;right:12px;bottom:12px;font-size:13px;color:var(--sMute)}
+aside#side{border-left:1px solid #2a2f36;padding:20px 18px;max-height:min(78vh,800px);min-height:480px;overflow:auto;background:rgba(12,14,16,.45)}
+#side h3{font-size:27px;margin:8px 0 6px}
+#side h4{font-size:19px;margin:20px 0 8px;color:var(--sInk)}
+#side p{margin:0 0 12px;color:#c9d0d7;font-size:15px}
+#side dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;margin:0 0 14px;font-size:14px}
+#side dt{color:var(--sMute)}#side dd{margin:0;color:var(--sInk)}
+#side .st{font-size:14px;color:var(--sMute)}
+.tag{display:inline-block;font:600 13px Barlow;padding:2px 8px;border-radius:3px}
+.t-foto{background:#2f6fe0;color:#fff}.t-diss{background:#4c535c;color:#fff}.t-nova{background:var(--acc);color:#15181c}
+.mk{border:1px solid #3a414a;border-radius:4px;padding:10px 12px;font-size:14px;color:#d5dbe1;margin-bottom:12px}
+.mk b{display:block;color:var(--acc);font-weight:600;margin-bottom:2px}
+.legend,.row{display:flex;flex-wrap:wrap;gap:6px}
+.row{margin:8px 0}
+.f{display:grid;gap:3px;margin:0 0 10px;font-size:13px;color:var(--sMute)}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+#side input,#side select,#side textarea,#banner input{font:16px Barlow;min-height:40px;width:100%;padding:6px 8px;border-radius:4px;border:1px solid #3a414a;background:#0f1215;color:var(--sInk)}
+#side input[type=color]{padding:2px;height:40px}
+#side textarea{min-height:70px;resize:vertical}
+#side .row input{flex:1 1 140px;width:auto}
+.plist{list-style:none;margin:0;padding:0}
+.plist li{display:flex;gap:4px;align-items:center;border-bottom:1px solid #22272d}
+.plist .nm{flex:1;text-align:left;background:none;border:0;color:var(--sInk);font:15px Barlow;min-height:38px;cursor:pointer;padding:0 4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist .nm.off{color:#6b737c;text-decoration:line-through}
+.plist .eye{width:38px;min-height:34px;padding:0;display:grid;place-items:center}
+details summary{cursor:pointer;font:600 15px Barlow;padding:6px 0;color:var(--sInk)}
+.links{font-size:14px;margin:0 0 10px}
+.links div{display:flex;justify-content:space-between;gap:6px;align-items:center;padding:3px 0;border-bottom:1px solid #22272d}
+.chips{max-width:1440px;margin:0 auto;padding:12px 12px 16px;display:flex;flex-wrap:wrap;gap:6px;border-top:1px solid #2a2f36;align-items:center}
+.chips span{font-size:13px;color:var(--sMute);margin-right:4px}
+.chips button{min-height:36px;font-size:14px;padding:0 11px}
+/* leitura */
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,4vw,56px)}
+h2{font-size:clamp(28px,3.2vw,38px);margin-bottom:14px}
+.lead{font-size:17px;max-width:70ch}
+ul.clean{padding-left:1.1em;margin:0}ul.clean li{margin:0 0 8px}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--card)}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 14px Barlow;color:var(--mute)}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+td code,li code{font-size:14px;background:light-dark(#eef0f2,#22262b);padding:1px 5px;border-radius:3px;white-space:nowrap}
+.alt{background:light-dark(#e9ebee,#16191c)}
+.codeHead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:22px 0 8px}
+.copy{font:500 14px Barlow;min-height:40px;padding:0 14px;border-radius:4px;border:0;background:var(--stage);color:#fff;cursor:pointer}
+pre{background:#101215;color:#dfe5ea;padding:16px 18px;border-radius:6px;font:14px/1.55 ui-monospace,Consolas,monospace;margin:0}
+pre .c{color:#8b96a1}
+.note{font-size:14px;color:var(--mute);margin-top:10px}
+.qs{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.qs li{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.qs b{display:block;font-family:"Barlow Condensed";font-size:20px;margin-bottom:2px}
+footer{padding:26px max(5vw,16px);color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+/* Trava: até o banco confirmar que a pessoa é da equipe do projeto, nada do modelo aparece. */
+.travado .stage,.travado .band,.travado footer{display:none}
+#gate{display:none;min-height:60vh;place-items:center;padding:40px max(5vw,16px);background:var(--stage);color:var(--sInk);text-align:center}
+.travado #gate{display:grid}
+.travado{background:var(--stage)}
+#gate h2{font-size:clamp(26px,3vw,34px);margin-bottom:10px}#gate p{color:var(--sMute);max-width:52ch;margin:0 auto 18px}
+#gate a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:4px;background:var(--acc);color:#15181c;font:600 15px Barlow;text-decoration:none}
+@media(max-width:1000px){.stageGrid{grid-template-columns:minmax(0,1fr)}aside#side{border-left:0;border-top:1px solid #2a2f36;max-height:none;min-height:0}#view{height:66vh;min-height:430px}}
+@media(max-width:700px){.cols,.qs{grid-template-columns:minmax(0,1fr)}.tools .sep{display:none}.hint{display:none}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 12px;padding-inline-start:8.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header><div class="in">
+  <div><h1 id="titulo">Reator em batelada — projeto 3D</h1>
+  <p>Estrutura em perfil de alumínio · controle por placa Marlin · projeto editável pela equipe</p></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span class="badge">v0.2</span></div>
+</div></header>
+
+
+<section class="stage" id="stage">
+  <div class="stageGrid">
+    <div id="view">
+      <canvas id="cv" aria-label="Modelo 3D do reator; arraste para girar, role para aproximar, clique numa peça"></canvas>
+      <div id="load">Carregando o modelo 3D…</div>
+      <div class="tools" role="toolbar" aria-label="Controles do modelo">
+        <button id="bEdit" aria-pressed="false">Modo edição</button>
+        <button id="bRot" aria-pressed="true">Girar 360°</button>
+        <button id="bX" aria-pressed="false">Ver por dentro</button>
+        <button id="bDim" aria-pressed="false">Cotas</button>
+        <button id="bSim" aria-pressed="false">Simular ciclo</button>
+        <span class="sep"></span>
+        <button data-v="iso">3D</button><button data-v="front">Frente</button><button data-v="side">Lado</button><button data-v="top">Topo</button>
+        <span id="etools">
+          <button id="bMove" aria-pressed="true">Mover</button><button id="bTurn" aria-pressed="false">Girar peça</button>
+          <button id="bUndo">Desfazer</button><button id="bRedo">Refazer</button>
+          <button id="bDup">Duplicar</button><button id="bDel">Apagar</button>
+        </span>
+      </div>
+      <div id="banner" role="alert"></div>
+      <div id="phase" role="status" aria-live="polite"></div>
+      <div id="toast" role="status" aria-live="polite"></div>
+      <div id="tip"></div>
+      <div class="hint" id="hint">Arraste para girar · role para zoom · clique numa peça</div>
+    </div>
+    <aside id="side" aria-live="polite"></aside>
+  </div>
+  <div class="chips" id="chips" aria-label="Conjuntos do reator"></div>
+  <input type="file" id="fileIn" accept=".json,application/json" hidden>
+</section>
+
+<section class="band"><div class="in cols">
+  <div>
+    <h2>Como editar o projeto</h2>
+    <ul class="clean">
+      <li><b>Modo edição</b> liga as setas na peça clicada. Arraste uma seta para mover (de 5 em 5 mm). <b>Girar peça</b> gira de 15 em 15°.</li>
+      <li>No painel ao lado dá para digitar a posição exata e mudar o tamanho: comprimento do perfil, medidas das chapas, altura do painel, diâmetro do vaso, curso do agitador…</li>
+      <li><b>Shift + clique</b> seleciona várias peças. Os botões de conjunto embaixo do modelo selecionam um conjunto inteiro (ex.: “Torre do reator”) para mover tudo junto.</li>
+      <li><b>Adicionar peça</b> (com nada selecionado) traz perfis, chapas, motores, frascos, bombas, capas de policarbonato e mais. As mangueiras ligam pelas conexões e acompanham as peças.</li>
+      <li><b>Salvar no projeto</b> grava para toda a equipe. <b>Salvar versão</b> guarda um marco com nome. Exportar JSON baixa o arquivo. Ctrl+Z / Ctrl+Y desfazem e refazem.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>Medidas do modelo</h2>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Medida</th><th>Valor</th><th>Origem</th></tr></thead>
+      <tbody>
+        <tr><td>Comprimento da base</td><td class="n">800 mm</td><td>Foto 75–77 cm, arredondado</td></tr>
+        <tr><td>Profundidade da base</td><td class="n">500 mm</td><td>Foto 46 cm, arredondado</td></tr>
+        <tr><td>Altura total (torre)</td><td class="n">1200 mm</td><td>Estimada ≈ 115 cm, arredondado</td></tr>
+        <tr><td>Torre acima do painel</td><td class="n">650 mm</td><td>Foto 61 cm, arredondado</td></tr>
+        <tr><td>Painel (fundo / frente)</td><td class="n">555 / 400 mm</td><td>Estimado das fotos</td></tr>
+        <tr><td>Largura do gabinete</td><td class="n">350 mm</td><td>Estimada ≈ 33 cm, arredondado</td></tr>
+        <tr><td>Perfil de alumínio</td><td class="n">30 × 30 mm</td><td>Assumido — editável</td></tr>
+        <tr><td>Vaso do reator</td><td class="n">Ø 105 × 170 mm</td><td>Dissertação (1 L)</td></tr>
+      </tbody>
+    </table></div>
+  </div>
+</div></section>
+
+<section class="band alt"><div class="in">
+  <h2>Painel ligado a um aplicativo, com a placa Marlin</h2>
+  <p class="lead">O painel fica só com tela, botões e emergência, sem cabos à mostra. A placa Marlin faz o trabalho pesado (motores, aquecimento com PID e proteção térmica) e recebe comandos em G-code, que é texto simples. Por isso fica fácil um aplicativo no celular, tablet ou computador comandar o reator: <b>um ESP32 com ESP3D</b> liga na serial da placa e cria o Wi-Fi. Pelo aplicativo dá para enviar receitas, acompanhar temperatura e pressão ao vivo e parar o processo.</p>
+  <div class="scroll" style="margin-top:18px"><table class="stack">
+    <thead><tr><th>Função do reator</th><th>Onde liga na placa</th><th>Comando</th></tr></thead>
+    <tbody>
+      <tr><td>Bombas peristálticas 1 a 4</td><td>Drivers E0–E3 (4 extrusoras com um só bico)</td><td><code>T0</code> + <code>G1 E50 F30</code> = 50 mL a 30 mL/min</td></tr>
+      <tr><td>Sobe/desce do agitador</td><td>Driver Z + fim de curso Z-min</td><td><code>G28 Z</code>, <code>G1 Z120</code></td></tr>
+      <tr><td>Rotação do agitador</td><td>Saída spindle (PWM) para o driver do motor</td><td><code>M3 S60</code>, <code>M4</code> inverte, <code>M5</code> para</td></tr>
+      <tr><td>Resistência de aquecimento</td><td>HEATER 0 → relé de estado sólido</td><td><code>M109 S80</code>, PID com <code>M303</code></td></tr>
+      <tr><td>Termopar tipo K</td><td>Módulo MAX31855 (sensor do bico)</td><td><code>M155 S1</code> manda a leitura ao app</td></tr>
+      <tr><td>Bomba de ar e válvulas</td><td>Saídas FAN0, FAN1, FAN2</td><td><code>M106 P0 S255</code> / <code>M107 P0</code></td></tr>
+      <tr><td>Sensor de pressão</td><td>ESP32 (lê o MPX5700 e fala com o app)</td><td>comando próprio do app</td></tr>
+      <tr><td>Aplicativo</td><td>ESP32 com ESP3D na 2ª serial (Wi-Fi) ou USB</td><td>envia receitas .gcode e lê o status</td></tr>
+      <tr><td>Emergência</td><td>Corta 24 V de motores e aquecedor + pino KILL</td><td>hardware, não depende do app</td></tr>
+    </tbody>
+  </table></div>
+  <p class="note">Com 4 bombas, o agitador e o eixo Z são 6 motores: precisa de uma placa com 6 drivers ou mais (ex.: BTT Octopus, que tem 8). Uma placa de 4 ou 5 drivers não dá.</p>
+  <div class="codeHead"><h3 style="font-size:24px">Uma receita é um arquivo de texto</h3><button class="copy" id="bCopy">Copiar G-code</button></div>
+  <pre id="gcode"><span class="c">; receita-exemplo.gcode — valores só para ilustrar</span>
+M302 P1          <span class="c">; bombas são "extrusoras": libera girar sem temperatura</span>
+M83              <span class="c">; dosagem relativa (1 unidade = 1 mL após calibrar M92)</span>
+G28 Z            <span class="c">; zera o elevador do agitador</span>
+M0 Feche a tampa <span class="c">; espera o operador confirmar (no painel ou no app)</span>
+M117 Dosando reagente 1
+T0
+G1 E120 F30      <span class="c">; 120 mL a 30 mL/min</span>
+T1
+G1 E60 F20
+T2
+G1 E40 F20
+T3
+G1 E10 F10
+M400
+G1 Z0 F300       <span class="c">; desce o agitador</span>
+M3 S60           <span class="c">; agita a 60 rpm</span>
+M109 S80         <span class="c">; aquece até 80 °C e espera</span>
+G4 S1800         <span class="c">; mantém 30 min</span>
+M5
+G1 Z120 F300     <span class="c">; tira o agitador da mistura</span>
+M104 S0
+M117 Receita concluida</pre>
+</div></section>
+
+<section class="band"><div class="in">
+  <h2>Ainda para decidir com a equipe</h2>
+  <ol class="qs">
+    <li><b>Qual placa Marlin?</b>São 6 motores: precisa de 6 drivers ou mais.</li>
+    <li><b>Motor do agitador</b>Motor de passo de 15 kgf·cm (ida e volta) ou motor DC com redução?</li>
+    <li><b>Aplicativo</b>Celular/tablet por Wi-Fi (ESP32 + ESP3D) ou computador por USB? Dá para integrar aos sistemas web da CINTESP.</li>
+    <li><b>Mangueiras perto do vaso</b>O nylon aguenta até 80 °C e o vaso vai até 120 °C: trocar o trecho da tampa por PTFE ou inox.</li>
+  </ol>
+</div></section>
+
+<footer><div class="in">Fontes: fotos da estrutura atual (dez/2026), dissertação “Reator Batelada CintespBr / Unicamp” (cap. 3 e 4) e banner CINTESP.Br. Modelo ilustrativo — não substitui o projeto mecânico.</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/TransformControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js"></script>
+<script>
+{
+/* ======================================================================
+   Utilidades
+   ====================================================================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const D=Math.PI/180, PI=Math.PI;
+const r5=v=>Math.round(v*2)/2;                        // arredonda em 0,5 mm
+const side=$('#side'),chips=$('#chips'),stage=$('#stage');
+let toastT=0;
+function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>e.style.display='none',3200)}
+
+$('#bCopy').addEventListener('click',async e=>{
+  try{await navigator.clipboard.writeText($('#gcode').textContent);e.target.textContent='Copiado'}catch(_){e.target.textContent='Selecione e copie (Ctrl+C)'}
+  setTimeout(()=>e.target.textContent='Copiar G-code',2200);
+});
+
+if(!window.THREE||!THREE.OrbitControls||!THREE.TransformControls){$('#load').textContent='Não foi possível carregar o motor 3D (sem internet?).';}
+else{
+/* ======================================================================
+   Cena, câmera e luz
+   ====================================================================== */
+const wrap=$('#view'),cv=$('#cv');
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=.82;
+R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const hasEnv=!!THREE.RoomEnvironment;
+if(hasEnv){const pm=new THREE.PMREMGenerator(R);scene.environment=pm.fromScene(new THREE.RoomEnvironment(),.04).texture}
+scene.add(new THREE.HemisphereLight(0xffffff,0x3a4450,hasEnv?.2:.8));
+const sun=new THREE.DirectionalLight(0xffffff,hasEnv?1.3:1.8);sun.position.set(1400,2600,1700);sun.castShadow=true;
+Object.assign(sun.shadow.camera,{left:-1400,right:1400,top:1400,bottom:-1400,near:100,far:6000});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;
+scene.add(sun);
+const cam=new THREE.PerspectiveCamera(32,1,10,30000);
+const ctl=new THREE.OrbitControls(cam,cv);
+ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=300;ctl.maxDistance=8000;ctl.maxPolarAngle=PI*.62;
+ctl.autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;ctl.autoRotateSpeed=1.1;
+$('#bRot').setAttribute('aria-pressed',ctl.autoRotate);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(9000,9000),new THREE.ShadowMaterial({opacity:.35}));
+floor.rotation.x=-PI/2;floor.receiveShadow=true;scene.add(floor);
+const grid=new THREE.GridHelper(5000,50,0x3a414a,0x262b31);scene.add(grid);
+
+/* ======================================================================
+   Materiais e ajudantes de geometria
+   ====================================================================== */
+const DS=THREE.DoubleSide;
+const MD={
+ alu:{color:0xcdd2d8,metalness:.85,roughness:.32},sheet:{color:0xbcc3ca,metalness:.8,roughness:.45,side:DS},
+ inox:{color:0xdadee3,metalness:.95,roughness:.2},inoxDS:{color:0xdadee3,metalness:.95,roughness:.2,side:DS},
+ black:{color:0x141618,metalness:.3,roughness:.55},panel:{color:0x34373c,metalness:.2,roughness:.75,side:DS},
+ grey:{color:0x868d95,roughness:.7},white:{color:0xefefeb,roughness:.6},
+ blue:{color:0x1f4fd1,roughness:.5},yellow:{color:0xf2c230,roughness:.5},red:{color:0xd8262b,roughness:.45},green:{color:0x1f9b55,roughness:.45},
+ brass:{color:0xc9a24a,metalness:.9,roughness:.3},pcb:{color:0x1b3a8c,roughness:.6},pcbBlack:{color:0x101418,roughness:.5},
+ glass:{color:0xe4f2ff,roughness:.05,transparent:true,opacity:.26,depthWrite:false},
+ acryl:{color:0xe8f4ff,roughness:.05,transparent:true,opacity:.14,depthWrite:false,side:DS},
+ poly:{color:0xa9bccd,roughness:.12,transparent:true,opacity:.3,depthWrite:false,side:DS},
+ liq:{color:0xffffff,roughness:.25,transparent:true,opacity:.85},
+ tube:{color:0xf4f4ef,roughness:.35,transparent:true,opacity:.92},ptube:{color:0x2a74d6,roughness:.4},
+ table:{color:0x0c0d0f,roughness:.9},insul:{color:0xf6f6f1,roughness:.95,side:DS},
+ screen:{color:0x081624,emissive:0x0e4a80,emissiveIntensity:1,roughness:.3}
+};
+if(!hasEnv)for(const k in MD)if(MD[k].metalness)MD[k].metalness*=.45;
+function mat(k){const m=new THREE.MeshStandardMaterial({...MD[k]});m.envMapIntensity=MD[k].metalness?.9:.3;return m}
+const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+// add: cria uma malha dentro do grupo g; xr = fica transparente no "ver por dentro"
+function add(g,geo,mk,pos,rot,xr){const m=new THREE.Mesh(geo,mat(mk));m.position.set(pos[0],pos[1],pos[2]);
+  if(rot)m.rotation.set(rot[0],rot[1],rot[2]);m.castShadow=!MD[mk].transparent;m.receiveShadow=true;if(xr)m.userData.xr=true;g.add(m);return m}
+const bx=(g,w,h,d,mk,pos,rot,xr)=>add(g,new THREE.BoxGeometry(w,h,d),mk,pos,rot,xr);
+const cy=(g,r,h,mk,pos,rot,xr,seg=32,rt)=>add(g,new THREE.CylinderGeometry(rt??r,r,h,seg),mk,pos,rot,xr);
+// caixa de policarbonato com arestas visíveis
+function polyBox(g,w,h,d,pos,mk='poly'){const geo=new THREE.BoxGeometry(w,h,d);const m=add(g,geo,mk,pos);
+  const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0xcfdbe6,transparent:true,opacity:.7}));e.position.copy(m.position);g.add(e);return m}
+// tela do painel desenhada num canvas
+function screenTex(){const c=document.createElement('canvas');c.width=256;c.height=168;const x=c.getContext('2d');
+  x.fillStyle='#06121d';x.fillRect(0,0,256,168);x.fillStyle='#f2c230';x.font='600 20px Barlow, Arial';x.fillText('REATOR · Receita 01',12,28);
+  x.fillStyle='#d7e6f3';x.font='500 18px Barlow, Arial';x.fillText('Temperatura  80,0 °C',12,62);x.fillText('Pressão       3,0 bar',12,88);x.fillText('Agitação      60 rpm',12,114);
+  x.fillStyle='#1f2c39';x.fillRect(12,134,232,14);x.fillStyle='#2f6fe0';x.fillRect(12,134,140,14);
+  const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t}
+const SCREEN=screenTex();
+
+/* ======================================================================
+   Tipos de peça (biblioteca). Cada tipo tem:
+   n = nome, cat = categoria, tag = origem, info = descrição,
+   P = parâmetros editáveis [chave, rótulo, tipo, padrão, ...],
+   build(g, a, anim) = monta a geometria e devolve as conexões (portas) das mangueiras,
+   specs(a) = linhas da ficha técnica, mk = ligação na placa Marlin.
+   ====================================================================== */
+const MATS={'alumínio':'sheet','acrílico':'acryl','policarbonato':'poly','preto':'panel','branco':'white'};
+const TAGS={foto:'Existe (fotos)',diss:'Da dissertação',nova:'Proposta nova'};
+const TYPES={
+ perfil:{n:'Perfil de alumínio',cat:'Estrutura',tag:'foto',info:'Perfil estrutural com rasgo. Mude comprimento, direção e seção para montar ou alterar a estrutura.',
+  P:[['L','Comprimento (mm)','num',500,20,3000,5],['eixo','Direção','sel','y',['x','y','z']],['s','Seção (mm)','sel','30',['20','30','40']],['capa','Capa na ponta','sel','nenhuma',['nenhuma','azul','amarela']]],
+  build(g,a){const s=+a.s,L=+a.L,ix={x:0,y:1,z:2}[a.eixo];const d=[s,s,s];d[ix]=L;bx(g,...d,'alu',[0,0,0]);
+   if(a.capa!=='nenhuma'){const c=[s+4,s+4,s+4];c[ix]=12;const o=[0,0,0];o[ix]=L/2+6;bx(g,...c,a.capa==='azul'?'blue':'yellow',o)}},
+  specs:a=>[['Comprimento',a.L+' mm'],['Seção',a.s+' × '+a.s+' mm'],['Direção','eixo '+a.eixo.toUpperCase()]]},
+ chapa:{n:'Chapa',cat:'Estrutura',tag:'foto',info:'Chapa reta: parede, piso, porta ou suporte. Escolha o material.',
+  P:[['w','Largura X (mm)','num',300,1,2000,1],['h','Altura Y (mm)','num',300,1,2000,1],['d','Profundidade Z (mm)','num',3,1,2000,1],['mat','Material','sel','alumínio',Object.keys(MATS)]],
+  build(g,a){const m=MATS[a.mat]||'sheet';if(m==='poly')polyBox(g,+a.w,+a.h,+a.d,[0,0,0]);else bx(g,+a.w,+a.h,+a.d,m,[0,0,0],null,true)},
+  specs:a=>[['Medidas',`${a.w} × ${a.h} × ${a.d} mm`],['Material',a.mat]]},
+ lateral:{n:'Chapa lateral inclinada',cat:'Estrutura',tag:'foto',info:'Lateral do gabinete cortada na inclinação do painel.',
+  P:[['prof','Profundidade (mm)','num',440,50,1500,5],['hF','Altura na frente (mm)','num',400,50,1500,5],['hB','Altura no fundo (mm)','num',550,50,1500,5],['mat','Material','sel','alumínio',Object.keys(MATS)]],
+  build(g,a){const p=a.prof/2,sh=new THREE.Shape();sh.moveTo(-p,30);sh.lineTo(p,30);sh.lineTo(p,+a.hF);sh.lineTo(-p,+a.hB);sh.closePath();
+   add(g,new THREE.ExtrudeGeometry(sh,{depth:3,bevelEnabled:false}),MATS[a.mat]||'sheet',[0,0,0],[0,-PI/2,0],true)},
+  specs:a=>[['Profundidade',a.prof+' mm'],['Altura frente / fundo',a.hF+' / '+a.hB+' mm'],['Material',a.mat]]},
+ painel:{n:'Painel de comando',cat:'Comando',tag:'foto',info:'Painel inclinado só com tela, botões e emergência — sem cabos à mostra. A tela e o aplicativo conversam com a placa Marlin.',
+  P:[['w','Largura (mm)','num',335,150,1000,5],['prof','Profundidade (mm)','num',500,150,1000,5],['hF','Altura na frente (mm)','num',400,100,1500,5],['hB','Altura no fundo (mm)','num',555,100,1500,5]],
+  build(g,a,an){const w=+a.w,P=+a.prof,hF=+a.hF,hB=+a.hB,th=Math.atan2(hB-hF,P),L=Math.hypot(P,hB-hF);
+   const pg=new THREE.Group();pg.position.set(0,(hF+hB)/2,0);pg.rotation.x=th;g.add(pg);
+   bx(pg,w,4,L,'panel',[0,0,0]);for(const s of [-1,1])bx(pg,3,30,L,'panel',[s*w/2,-15,0]);bx(pg,w,40,3,'panel',[0,-20,L/2]);
+   bx(pg,w*.86,1,40,'black',[0,2.5,-L/2+52]);
+   for(const x of [-.28,0,.28]){bx(pg,58,6,40,'grey',[x*w,4,-L/2+52]);bx(pg,44,2,24,'screen',[x*w,7,-L/2+52])}
+   bx(pg,134,8,96,'black',[-w*.2,4,-L*.06]);const sc=bx(pg,116,2,76,'screen',[-w*.2,8.6,-L*.06]);
+   sc.material.map=SCREEN;sc.material.emissiveMap=SCREEN;sc.material.emissive.setHex(0xffffff);sc.material.emissiveIntensity=.85;
+   an.led={};[[.05,-.13,'green'],[.17,-.13,'yellow'],[.29,-.13,'red'],[.05,.06,'inox'],[.17,.06,'inox'],[.05,.22,'inox'],[.17,.22,'inox']].forEach(([x,z,c],i)=>{
+     cy(pg,13,8,'inox',[x*w,4,z*L]);const k=cy(pg,8.5,11,c,[x*w,6,z*L]);if(i<3)an.led[c]=k});
+   cy(pg,40,3,'yellow',[w*.36,2,L*.15]);cy(pg,15,16,'black',[w*.36,10,L*.15]);cy(pg,26,14,'red',[w*.36,24,L*.15],null,false,40,30)},
+  specs:a=>[['Largura × profundidade',a.w+' × '+a.prof+' mm'],['Altura frente / fundo',a.hF+' / '+a.hB+' mm'],['Itens','tela 4,3" (Marlin), 3 visores, 7 botões com LED, emergência'],['Sinaleiros','verde energizado · amarelo reação · vermelho aquecedor']],
+  mk:'Tela no conector EXP1/EXP2; botões como botões personalizados do Marlin; aplicativo via ESP32 (Wi-Fi) ou USB.'},
+ chave:{n:'Chave geral rotativa',cat:'Comando',tag:'foto',info:'Chave seccionadora vermelha/amarela que liga e desliga o reator inteiro.',P:[],
+  build(g){bx(g,76,76,12,'yellow',[0,0,6]);cy(g,30,10,'red',[0,0,17],[PI/2,0,0]);bx(g,56,14,12,'red',[0,0,27])},specs:()=>[['Função','liga/desliga geral']]},
+ reator:{n:'Reator (vaso, tampa e aquecimento)',cat:'Reator',tag:'diss',info:'Vaso inox AISI 304 de 1 L com tampa parafusada (4 entradas de reagente, termopar e gás) dentro do colar de aquecimento com isolamento.',
+  P:[['dv','Diâmetro do vaso (mm)','num',105,50,300,1],['hv','Altura do vaso (mm)','num',170,60,500,5],['dj','Diâmetro do aquecedor (mm)','num',170,80,400,5],['hj','Altura do aquecedor (mm)','num',180,40,500,5]],
+  build(g,a){const rv=a.dv/2,hv=+a.hv,rj=Math.max(a.dj/2,rv+8),hj=+a.hj;
+   for(const z of [-75,75])bx(g,180,30,30,'alu',[0,15,z]);bx(g,200,4,200,'alu',[0,32,0]);
+   add(g,new THREE.CylinderGeometry(rj,rj,hj,56,1,true),'inoxDS',[0,34+hj/2,0],null,true);
+   add(g,new THREE.RingGeometry(rv+2,rj,56),'insul',[0,34+hj,0],[-PI/2,0,0]);cy(g,rj,4,'inox',[0,36,0]);bx(g,40,40,30,'black',[rj+15,64,0]);
+   const vb=60,top=vb+hv,lt=top+25;cy(g,rv,hv,'inox',[0,vb+hv/2,0],null,true,56);
+   cy(g,rv+20,10,'inox',[0,top+5,0],null,false,56);cy(g,rv+20,15,'inox',[0,top+17.5,0],null,false,56);
+   for(let i=0;i<6;i++){const q=i*PI/3;cy(g,5,8,'inox',[(rv+10)*Math.cos(q),lt+4,(rv+10)*Math.sin(q)],null,false,12)}
+   cy(g,16,22,'inox',[0,lt+11,0]);
+   const ports={},Rf=rv*.7;
+   for(let i=0;i<6;i++){const q=i*PI/3+PI/6,fx=Rf*Math.cos(q),fz=Rf*Math.sin(q);
+     if(i<4){cy(g,8,8,'inox',[fx,lt+4,fz]);cy(g,7,16,'white',[fx,lt+16,fz]);ports['r'+(i+1)]=[[fx,lt+24,fz],[0,1,0]]}
+     else if(i===4){cy(g,3,150,'inox',[fx,lt-35,fz]);cy(g,9,22,'black',[fx,lt+50,fz])}
+     else{cy(g,8,28,'brass',[fx,lt+14,fz]);bx(g,44,12,12,'brass',[fx,lt+34,fz]);
+       ports.gas=[[fx,lt+40,fz],[0,1,0]];ports.alivio=[[fx+22,lt+34,fz],[1,0,0]];ports.sensor=[[fx-22,lt+34,fz],[-1,0,0]]}}
+   return ports},
+  specs:a=>[['Vaso','inox AISI 304, Ø '+a.dv+' × '+a.hv+' mm, 1 L (≈ 700 mL úteis)'],['Limites','120 °C · 4 bar'],['Tampa','4 reagentes, termopar, gás + válvula manual de alívio'],['Vedação','anel de borracha, retentor VEDAK no eixo, Allen A2-70'],['Aquecimento','resistência cerâmica 400–500 W, Ø '+a.dj+' mm'],['Termopar','tipo K com MAX31855']],
+  mk:'HEATER 0 → SSR (M104/M109) · termopar na entrada do bico.'},
+ agitador:{n:'Agitador com elevador',cat:'Reator',tag:'nova',info:'Motor de passo gira as pás; um fuso T8 com NEMA17 sobe e desce o conjunto. Os motores ficam dentro de capas de policarbonato (só design, aguenta calor).',
+  P:[['hc','Altura da coluna (mm)','num',1100,300,2000,5],['curso','Curso do elevador (mm)','num',220,50,800,5],['braco','Alcance do braço (mm)','num',245,80,600,5],['haste','Comprimento da haste (mm)','num',300,100,800,5],['base','Altura do braço embaixo (mm)','num',425,100,1500,5],['pos','Posição (0 = embaixo, 1 = em cima)','num',0,0,1,.05],['capa','Capa de policarbonato','sel','sim',['sim','não']]],
+  build(g,a,an){const hc=+a.hc,cu=+a.curso,br=+a.braco,hs=+a.haste,c=+a.base,y0=290,y1=Math.max(hc-60,y0+60);
+   bx(g,30,hc,30,'alu',[0,hc/2,0]);
+   for(const x of [-30,30])cy(g,4,y1-y0,'inox',[x,(y0+y1)/2,35]);cy(g,4,y1-y0,'brass',[0,(y0+y1)/2,35],null,false,16);
+   bx(g,100,25,45,'white',[0,y0,25]);bx(g,100,25,45,'white',[0,y1,25]);bx(g,42,40,42,'black',[0,y1+33,35]);bx(g,10,8,12,'red',[40,y0+22,45]);
+   if(a.capa==='sim')polyBox(g,72,64,72,[0,y1+45,35]);
+   const mv=new THREE.Group();g.add(mv);mv.position.y=a.pos*cu;
+   bx(mv,90,40,40,'grey',[0,c,35]);bx(mv,50,10,br+10,'alu',[0,c-5,br/2+25]);
+   bx(mv,57,76,57,'black',[0,c+38,br]);bx(mv,59,8,59,'alu',[0,c+4,br]);bx(mv,59,8,59,'alu',[0,c+72,br]);cy(mv,10,25,'inox',[0,c-22.5,br]);
+   const sp=new THREE.Group();sp.position.set(0,0,br);mv.add(sp);cy(sp,8,hs,'inox',[0,c-35-hs/2,0]);
+   const yi=c-35-hs+15;for(const y of [yi,yi+60]){cy(sp,13,22,'inox',[0,y,0]);bx(sp,76,22,3,'inox',[0,y,0],[0,PI/4,0]);bx(sp,76,22,3,'inox',[0,y,0],[0,-PI/4,0])}
+   if(a.capa==='sim')polyBox(mv,100,112,100,[0,c+56,br]);
+   an.move=mv;an.spin=sp;an.curso=cu},
+  specs:a=>[['Haste','inox Ø 24 mm, '+a.haste+' mm'],['Motor da agitação','passo 15 kgf·cm, até 100 rpm'],['Elevador','NEMA17 + fuso T8, curso '+a.curso+' mm'],['Capa','policarbonato '+(a.capa==='sim'?'(sim)':'(não)')]],
+  mk:'Elevador = eixo Z (G28 Z, G1 Z…) · rotação = spindle (M3/M4/M5).'},
+ bomba:{n:'Bomba peristáltica',cat:'Dosagem',tag:'foto',info:'Cabeça peristáltica impressa em 3D (vermelha/amarela/azul) com NEMA17: dosa por contagem de passos.',
+  P:[['vazao','Vazão máx. (mL/min)','num',60,1,500,1]],
+  build(g,a,an){bx(g,80,110,6,'blue',[0,5,3]);bx(g,80,40,24,'yellow',[0,-20,18]);bx(g,80,40,24,'red',[0,20,18]);
+   const r=new THREE.Group();r.position.set(0,0,34);g.add(r);cy(r,24,10,'blue',[0,0,0],[PI/2,0,0]);
+   for(let k=0;k<3;k++){const q=k*2*PI/3;cy(r,5,13,'inox',[18*Math.cos(q),18*Math.sin(q),0],[PI/2,0,0])}
+   bx(g,42,42,40,'black',[0,0,-20]);an.rotor=r;
+   return {entrada:[[-28,44,36],[0,1,0]],saida:[[28,44,36],[0,1,0]]}},
+  specs:a=>[['Vazão','0–'+a.vazao+' mL/min'],['Motor','NEMA17'],['Calibração','passos por mL (M92 E)']],mk:'Drivers E0–E3 · T0…T3 + G1 E…'},
+ frasco:{n:'Frasco de reagente',cat:'Dosagem',tag:'diss',info:'Frasco de vidro borossilicato com tampa azul; a mangueira sai da tampa para a bomba.',
+  P:[['d','Diâmetro (mm)','num',80,30,200,1],['h','Altura (mm)','num',160,40,400,5],['cor','Cor do líquido','cor','#e7d39a']],
+  build(g,a){const r=a.d/2,h=+a.h;cy(g,r,h,'glass',[0,h/2,0],null,true);const l=cy(g,r-4,h*.55,'liq',[0,h*.275+2,0]);l.material.color.set(a.cor);
+   cy(g,r*.42,18,'glass',[0,h+9,0]);cy(g,r*.46,22,'blue',[0,h+29,0]);return {tampa:[[0,h+40,0],[0,1,0]]}},
+  specs:a=>[['Material','borossilicato 3.3'],['Medidas','Ø '+a.d+' × '+a.h+' mm']]},
+ motor:{n:'Motor de passo',cat:'Mecânica',tag:'nova',info:'Motor de passo avulso (NEMA17 ou NEMA23).',
+  P:[['modelo','Modelo','sel','NEMA17',['NEMA17','NEMA23']],['comp','Comprimento do corpo (mm)','num',40,20,120,1]],
+  build(g,a){const s=a.modelo==='NEMA23'?57:42;bx(g,s,s,+a.comp,'black',[0,0,0]);bx(g,s+1,s+1,6,'alu',[0,0,a.comp/2-3]);cy(g,s===57?4:2.5,22,'inox',[0,0,a.comp/2+11],[PI/2,0,0])},
+  specs:a=>[['Modelo',a.modelo],['Corpo',a.comp+' mm']]},
+ capa:{n:'Capa de policarbonato',cat:'Mecânica',tag:'nova',info:'Proteção transparente de policarbonato (aguenta calor), só de design.',
+  P:[['w','Largura X (mm)','num',100,10,1500,1],['h','Altura Y (mm)','num',120,10,1500,1],['d','Profundidade Z (mm)','num',100,10,1500,1]],
+  build(g,a){polyBox(g,+a.w,+a.h,+a.d,[0,0,0])},specs:a=>[['Medidas',`${a.w} × ${a.h} × ${a.d} mm`],['Material','policarbonato']]},
+ bombaAr:{n:'Bomba de ar',cat:'Pressão',tag:'diss',info:'Bomba de diafragma que pressuriza o vaso e sopra as mangueiras para limpar.',P:[],
+  build(g){bx(g,95,60,50,'black',[0,0,25]);cy(g,5,14,'brass',[54,0,25],[0,0,PI/2]);return {saida:[[62,0,25],[1,0,0]]}},
+  specs:()=>[['Tensão','12 V · 33 W'],['Vazão','45 L/min']],mk:'FAN0 · M106 P0 / M107 P0.'},
+ valvula:{n:'Válvula solenoide',cat:'Pressão',tag:'foto',info:'Válvula de 2 vias: entrada de gás (protege as bombas do retorno) ou alívio no fim da reação.',P:[],
+  build(g){bx(g,40,30,30,'brass',[0,-10,17]);bx(g,36,42,36,'black',[0,26,17]);return {entrada:[[-26,-10,17],[-1,0,0]],saida:[[0,-30,17],[0,-1,0]]}},
+  specs:()=>[['Tipo','solenoide 2 vias, 12 V']],mk:'FAN1 / FAN2 ou M42.'},
+ sensor:{n:'Sensor de pressão',cat:'Pressão',tag:'diss',info:'Transdutor MPX5700 ligado à linha de gás; lido pelo ESP32.',P:[],
+  build(g){bx(g,40,40,14,'pcb',[0,0,7]);cy(g,6,22,'inox',[0,-28,10]);return {porta:[[0,-40,10],[0,-1,0]]}},
+  specs:()=>[['Sensor','MPX5700, 0–700 kPa'],['Uso','0–4 bar']],mk:'Lido pelo ESP32 (o Marlin não controla pressão).'},
+ placa:{n:'Placa Marlin',cat:'Eletrônica',tag:'nova',info:'Placa de impressora 3D com Marlin: motores, aquecimento com PID e proteção térmica. Recebe as receitas em G-code do painel ou do aplicativo.',
+  P:[['drivers','Número de drivers','num',8,1,10,1]],
+  build(g,a){bx(g,160,100,3,'pcb',[0,0,1.5]);const n=+a.drivers;for(let i=0;i<n;i++){const x=-65+i*(130/Math.max(n-1,1));bx(g,14,20,6,'green',[x,20,6]);bx(g,12,10,8,'alu',[x,20,13])}
+   bx(g,22,22,4,'black',[30,-25,4]);bx(g,16,10,10,'alu',[-72,-35,6])},
+  specs:a=>[['Drivers',a.drivers+' (precisa de 6: Z, 4 bombas, agitador)'],['Exemplo','BTT Octopus (8 drivers)']]},
+ esp32:{n:'ESP32 (Wi-Fi / app)',cat:'Eletrônica',tag:'nova',info:'Ponte Wi-Fi entre o aplicativo e a placa Marlin (firmware ESP3D) e leitura do sensor de pressão.',P:[],
+  build(g){bx(g,55,28,3,'pcbBlack',[0,0,1.5]);bx(g,25,18,3,'alu',[-6,0,4.5]);bx(g,10,22,2,'pcb',[22,0,4])},
+  specs:()=>[['Função','Wi-Fi para o app + pressão'],['Liga em','2ª serial da placa']]},
+ fonte:{n:'Fonte 24 V',cat:'Eletrônica',tag:'foto',info:'Fonte chaveada única de 24 V; um conversor gera 12 V para bomba de ar e válvulas.',P:[],
+  build(g){bx(g,215,50,115,'grey',[0,0,0]);bx(g,10,30,100,'black',[-112,0,0])},specs:()=>[['Fonte','24 V, 350 W (sugestão)']]},
+ disjuntores:{n:'Disjuntores no trilho DIN',cat:'Eletrônica',tag:'foto',info:'Trilho DIN com disjuntores de proteção.',P:[['n','Quantidade','num',2,1,10,1]],
+  build(g,a){bx(g,250,35,8,'inox',[0,0,4]);for(let i=0;i<a.n;i++){bx(g,36,80,60,'white',[-105+i*38,0,38]);bx(g,10,16,8,'blue',[-105+i*38,10,70])}},specs:a=>[['Disjuntores',String(a.n)]]},
+ ssr:{n:'Relé de estado sólido',cat:'Eletrônica',tag:'nova',info:'Liga a resistência de 400–500 W na tomada, comandado pela saída de aquecimento da placa.',P:[],
+  build(g){bx(g,55,70,14,'alu',[0,0,7]);bx(g,45,60,25,'black',[0,0,26])},specs:()=>[['Tipo','SSR 25 A DC→AC']],mk:'HEATER 0 → entrada do SSR.'},
+ conectores:{n:'Conectores de aviação',cat:'Eletrônica',tag:'nova',info:'Conectores GX16 na divisória: cada módulo desconecta do gabinete sem abrir nada.',
+  P:[['n','Quantidade','num',8,1,20,1],['passo','Espaçamento (mm)','num',40,20,100,1]],
+  build(g,a){for(let i=0;i<a.n;i++){const z=(i-(a.n-1)/2)*a.passo;cy(g,10,18,'inox',[9,0,z],[0,0,PI/2]);cy(g,13,4,'inox',[2,0,z],[0,0,PI/2])}},specs:a=>[['Quantidade',String(a.n)],['Tipo','GX16']]},
+ canaleta:{n:'Canaleta porta-cabos',cat:'Eletrônica',tag:'nova',info:'Leva os cabos escondidos; nada de fio solto.',
+  P:[['L','Comprimento (mm)','num',300,20,2000,5],['eixo','Direção','sel','x',['x','y','z']]],
+  build(g,a){const d=[25,25,25];d[{x:0,y:1,z:2}[a.eixo]]=+a.L;bx(g,...d,'grey',[0,0,0])},specs:a=>[['Comprimento',a.L+' mm']]},
+ bancada:{n:'Bancada',cat:'Outros',tag:'foto',info:'Mesa onde o reator fica. Só referência.',
+  P:[['w','Largura (mm)','num',860,200,3000,10],['d','Profundidade (mm)','num',560,200,2000,10],['h','Altura (mm)','num',750,200,1500,10]],
+  build(g,a){const w=+a.w,d=+a.d,h=+a.h;bx(g,w,30,d,'table',[0,-15,0]);for(const x of [-1,1])for(const z of [-1,1])bx(g,40,h-30,40,'table',[x*(w/2-20),-(30+(h-30)/2),z*(d/2-20)]);bx(g,w,20,d,'table',[0,-h+140,0])},
+  specs:a=>[['Medidas',`${a.w} × ${a.d} × ${a.h} mm`]]}
+};
+const defA=t=>{const o={};for(const p of TYPES[t].P)o[p[0]]=p[3];return o};
+
+/* ======================================================================
+   Projeto padrão (o reator como combinamos)
+   ====================================================================== */
+function defaultProject(){
+  const items=[],links=[];let n=0;
+  const it=(t,nome,grupo,p,a={},r=[0,0,0])=>{const id='i'+(++n);items.push({id,t,n:nome,g:grupo,p,r,a:{...defA(t),...a},obs:'',h:false});return id};
+  const pf=(nome,grupo,p,L,eixo,capa='nenhuma')=>it('perfil',nome,grupo,p,{L,eixo,capa});
+  // base
+  pf('Base frontal','Base',[0,15,235],800,'x');pf('Base traseira','Base',[0,15,-235],800,'x');
+  pf('Base lateral esquerda','Base',[-385,15,0],440,'z');pf('Base central','Base',[-50,15,0],440,'z');pf('Base lateral direita','Base',[385,15,0],440,'z');
+  // gabinete (sem torre em cima: o painel fica livre)
+  const G1='Estrutura do gabinete';
+  pf('Montante frontal esquerdo',G1,[-385,200,235],400,'y');pf('Montante traseiro esquerdo',G1,[-385,275,-235],550,'y');
+  pf('Travessa superior traseira',G1,[-217.5,535,-235],305,'x');pf('Travessa superior frontal',G1,[-217.5,385,235],305,'x');
+  // torre do reator
+  const G2='Torre do reator';
+  for(const [x,z,nm] of [[-50,235,'frontal esquerdo'],[-50,-235,'traseiro esquerdo'],[385,235,'frontal direito'],[385,-235,'traseiro direito']])pf('Montante '+nm,G2,[x,600,z],1200,'y','azul');
+  pf('Topo frontal',G2,[167.5,1185,235],405,'x');pf('Topo traseiro',G2,[167.5,1185,-235],405,'x');pf('Topo esquerdo',G2,[-50,1185,0],440,'z');pf('Topo direito',G2,[385,1185,0],440,'z');
+  pf('Travessa traseira 1',G2,[167.5,565,-235],405,'x');pf('Travessa traseira 2',G2,[167.5,800,-235],405,'x');pf('Travessa traseira 3',G2,[167.5,1000,-235],405,'x');
+  pf('Travessa lateral baixa',G2,[385,565,0],440,'z');pf('Travessa das bombas',G2,[385,775,0],440,'z');
+  it('chapa','Piso da baia do reator',G2,[167.5,31.5,0],{w:405,h:3,d:440});
+  // chapas do gabinete
+  const G3='Gabinete';
+  it('lateral','Lateral esquerda',G3,[-367,0,0]);it('lateral','Divisória (lado do reator)',G3,[-65,0,0]);
+  it('chapa','Fundo do gabinete',G3,[-217.5,285,-218.5],{w:299,h:510,d:3});it('chapa','Piso do gabinete',G3,[-217.5,31.5,0],{w:299,h:3,d:440});
+  it('chapa','Porta de acrílico',G3,[-232.5,207.5,252],{w:335,h:355,d:3,mat:'acrílico'});
+  // painel
+  it('painel','Painel de comando','Painel',[-232.5,0,0]);
+  it('chave','Chave geral','Painel',[-402,300,120],{},[0,-90,0]);
+  // eletrônica (tudo dentro do gabinete)
+  const G4='Eletrônica';
+  it('disjuntores','Disjuntores',G4,[-217.5,430,-217]);it('fonte','Fonte 24 V',G4,[-205,58,-80]);
+  it('placa','Placa Marlin',G4,[-185,230,-217]);it('esp32','ESP32 (Wi-Fi / app)',G4,[-95,300,-217]);it('ssr','Relé de estado sólido',G4,[-310,230,-217]);
+  it('canaleta','Canaleta horizontal',G4,[-217.5,345,-204],{L:290,eixo:'x'});it('conectores','Conectores da divisória',G4,[-62,150,0]);
+  it('canaleta','Canaleta vertical da torre',G4,[-20,620,-205],{L:1120,eixo:'y'});
+  // reator e agitador
+  const re=it('reator','Reator','Reator',[110,33,40]);
+  it('agitador','Agitador com elevador','Reator',[110,33,-205]);
+  // frascos e bombas ao lado do reator
+  const G5='Dosagem';
+  it('chapa','Suporte dos frascos',G5,[310,39,0],{w:100,h:12,d:440,mat:'branco'});
+  const cores=['#e7d39a','#cfe3ee','#b98b5c','#d9b8c9'];
+  [-165,-55,55,165].forEach((z,i)=>{
+    const f=it('frasco','Frasco '+(i+1),G5,[310,45,z],{cor:cores[i]});
+    const b=it('bomba','Bomba '+(i+1),G5,[370,700,z],{},[0,-90,0]);
+    links.push({a:f,pa:'tampa',b,pb:'entrada',k:'reagente'},{a:b,pa:'saida',b:re,pb:'r'+(i+1),k:'reagente'});
+  });
+  // pressão
+  const G6='Pressão';
+  const ar=it('bombaAr','Bomba de ar',G6,[215,800,-220]);const v1=it('valvula','Válvula de entrada',G6,[290,800,-220]);
+  const v2=it('valvula','Válvula de alívio',G6,[345,800,-220]);const se=it('sensor','Sensor de pressão',G6,[290,1000,-220]);
+  links.push({a:ar,pa:'saida',b:v1,pb:'entrada',k:'ar'},{a:v1,pa:'saida',b:re,pb:'gas',k:'ar'},{a:v2,pa:'saida',b:re,pb:'alivio',k:'ar'},{a:se,pa:'porta',b:re,pb:'sensor',k:'ar'});
+  it('bancada','Bancada','Bancada',[0,0,0]);
+  return {v:2,items,links};
+}
+
+/* ======================================================================
+   Validação de projeto carregado (dados de outras pessoas = não confiáveis)
+   ====================================================================== */
+const num3=v=>Array.isArray(v)&&v.length===3?v.map(x=>Number.isFinite(+x)?+x:0):[0,0,0];
+function cleanA(t,a){a=a&&typeof a==='object'?a:{};const o={};
+  for(const [k,,ty,def,x1,x2] of TYPES[t].P){const v=a[k];
+    if(ty==='num'){const n=+v;o[k]=Number.isFinite(n)?Math.min(x2,Math.max(x1,n)):def}
+    else if(ty==='sel')o[k]=x1.includes(String(v))?String(v):def;
+    else if(ty==='cor')o[k]=/^#[0-9a-f]{6}$/i.test(v)?v:def;
+    else o[k]=String(v??def).slice(0,200)}
+  return o}
+function clean(p){
+  if(!p||!Array.isArray(p.items))throw new Error('arquivo de projeto inválido');
+  const seen=new Set(),items=[];
+  for(const i of p.items){if(!i||!TYPES[i.t])continue;let id=String(i.id||'').replace(/[^\w-]/g,'').slice(0,24);if(!id||seen.has(id))id='i'+(seen.size+1)+'x'+items.length;seen.add(id);
+    items.push({id,t:i.t,n:String(i.n??TYPES[i.t].n).slice(0,80),g:String(i.g??'Geral').slice(0,60),p:num3(i.p),r:num3(i.r),a:cleanA(i.t,i.a),obs:String(i.obs??'').slice(0,2000),h:!!i.h})}
+  const links=(Array.isArray(p.links)?p.links:[]).filter(l=>l&&seen.has(l.a)&&seen.has(l.b)).map(l=>({a:l.a,pa:String(l.pa).slice(0,20),b:l.b,pb:String(l.pb).slice(0,20),k:l.k==='ar'?'ar':'reagente'}));
+  return {v:2,items,links}}
+
+/* ======================================================================
+   Estado
+   ====================================================================== */
+let proj=defaultProject();
+let objs={},meshes=[],sel=new Set(),hover=null,editing=false,xray=false;
+let undo=[],redo=[],dirty=false;
+const root=new THREE.Group();scene.add(root);
+const linkG=new THREE.Group();scene.add(linkG);
+const dims=new THREE.Group();dims.visible=false;scene.add(dims);
+const byId=id=>proj.items.find(i=>i.id===id);
+const newId=()=>{let m=0;for(const i of proj.items){const k=parseInt(i.id.replace(/\D/g,''),10);if(k>m)m=k}return 'i'+(m+1)};
+
+/* ---------- montar / desmontar peças ---------- */
+function disposeObj(o){o.traverse(c=>{if(c.geometry)c.geometry.dispose();if(c.material&&c.material!==SCREEN)c.material.dispose()})}
+function buildItem(it){
+  const g=new THREE.Group(),an={};g.userData.id=it.id;
+  let ports={};try{ports=TYPES[it.t].build(g,{...defA(it.t),...it.a},an)||{}}catch(e){console.warn('peça',it.id,e)}
+  g.userData.ports=ports;g.userData.anim=an;
+  g.position.set(...it.p);g.rotation.set(it.r[0]*D,it.r[1]*D,it.r[2]*D);g.visible=!it.h;return g}
+function collect(){meshes=[];for(const id in objs)objs[id].traverse(o=>{if(o.isMesh){o.userData.id=id;o.userData.e0=o.material.emissive.getHex();o.userData.op0=o.material.opacity;o.userData.tr0=o.material.transparent;meshes.push(o)}})}
+function rebuildLinks(){
+  linkG.children.slice().forEach(c=>{linkG.remove(c);disposeObj(c)});root.updateMatrixWorld(true);
+  for(const L of proj.links){const A=objs[L.a],B=objs[L.b];if(!A||!B||!A.visible||!B.visible)continue;
+    const pa=A.userData.ports[L.pa],pb=B.userData.ports[L.pb];if(!pa||!pb)continue;
+    const p0=A.localToWorld(V(...pa[0])),p1=B.localToWorld(V(...pb[0]));
+    const d0=V(...pa[1]).transformDirection(A.matrixWorld),d1=V(...pb[1]).transformDirection(B.matrixWorld);
+    const k=Math.min(90,p0.distanceTo(p1)*.35+20);
+    const cur=new THREE.CatmullRomCurve3([p0,p0.clone().addScaledVector(d0,k),p1.clone().addScaledVector(d1,k),p1],false,'centripetal');
+    const m=new THREE.Mesh(new THREE.TubeGeometry(cur,90,L.k==='ar'?3:3.2,8,false),mat(L.k==='ar'?'ptube':'tube'));m.castShadow=true;linkG.add(m)}}
+function sync(){
+  for(const id in objs){root.remove(objs[id]);disposeObj(objs[id])}objs={};
+  for(const it of proj.items){const o=buildItem(it);objs[it.id]=o;root.add(o)}
+  collect();rebuildLinks();applyX();
+  const bc=proj.items.find(i=>i.t==='bancada'&&!i.h);const fy=bc?-(+bc.a.h)+(bc.p[1]):0;floor.position.y=fy;grid.position.y=fy+1;
+  if(dims.visible)makeDims();reattach();renderSide();renderChips();updBtns()}
+
+/* ---------- alterações com desfazer ---------- */
+function change(fn){const before=JSON.stringify(proj);fn();if(JSON.stringify(proj)===before)return;undo.push(before);if(undo.length>100)undo.shift();redo=[];markDirty();sync()}
+function pruneSel(){for(const id of [...sel])if(!byId(id))sel.delete(id)}
+function doUndo(){if(!undo.length)return;redo.push(JSON.stringify(proj));proj=JSON.parse(undo.pop());pruneSel();markDirty();sync()}
+function doRedo(){if(!redo.length)return;undo.push(JSON.stringify(proj));proj=JSON.parse(redo.pop());pruneSel();markDirty();sync()}
+function dupSel(){if(!sel.size)return;const ns=new Set();change(()=>{for(const id of sel){const o=byId(id);if(!o)continue;const c=JSON.parse(JSON.stringify(o));c.id=newId();c.n=o.n+' (cópia)';c.p=[o.p[0]+50,o.p[1],o.p[2]];proj.items.push(c);ns.add(c.id)}});sel=ns;renderSide();reattach()}
+function delSel(){if(!sel.size)return;const ids=new Set(sel);change(()=>{proj.items=proj.items.filter(i=>!ids.has(i.id));proj.links=proj.links.filter(l=>!ids.has(l.a)&&!ids.has(l.b))});sel.clear();sync()}
+
+/* ======================================================================
+   Salvar: rascunho neste navegador + banco compartilhado da equipe.
+   "store" é um adaptador com a mesma cara nos dois lugares onde a página roda:
+     • no site CINTESP → Supabase (src/reator/store.ts publica window.reatorStore);
+     • como artifact do Claude → banco do próprio artifact (claude.use('db')).
+   Sem nenhum dos dois, a página salva só neste navegador (e exporta JSON).
+   ====================================================================== */
+const LS='reator-batelada-rascunho';
+let store=null,loadedAt=0,pendingRemote=null,versions=[],status='Salvando só neste navegador.';
+const readDraft=()=>{try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(_){return null}};
+const quando=ms=>new Date(ms).toLocaleString('pt-BR');
+function markDirty(){dirty=true;try{localStorage.setItem(LS,JSON.stringify({savedAt:Date.now(),proj}))}catch(_){}
+  status=store&&store.podeEditar?'Alterações ainda não salvas no projeto.':'Rascunho salvo neste navegador.';updStatus()}
+function updStatus(){const e=$('#stTxt');if(e)e.textContent=status}
+function loadProj(p,msg){try{proj=clean(p);undo=[];redo=[];dirty=false;sel.clear();sync();if(msg)toast(msg)}catch(e){toast('Não consegui abrir: '+e.message)}}
+// Mensagem de erro amigável (Claude: invalid_argument; Supabase/RLS: 42501)
+function errMsg(e){const c=String(e&&e.code||''),m=String(e&&e.message||'');
+  return c==='invalid_argument'||c==='42501'||/permission|row-level/i.test(m)?'Sem permissão para salvar.':'Não salvou ('+(c||m||'erro')+'). Tente de novo.'}
+async function saveShared(){
+  if(!store){toast('Sem conexão com o banco: use Exportar JSON.');return}
+  if(!store.podeEditar){toast('Entre no CINTESP para salvar.');return}
+  status='Salvando…';updStatus();
+  try{const at=await store.salvar(JSON.parse(JSON.stringify(proj)));loadedAt=at;dirty=false;try{localStorage.removeItem(LS)}catch(_){}
+    status='Salvo no projeto às '+new Date(at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'.';toast('Projeto salvo para a equipe')}
+  catch(e){status=errMsg(e)}
+  updStatus()}
+async function refreshVersions(){if(!store)return;try{versions=await store.versoes()}catch(_){versions=[]}if(editing&&!sel.size)renderSide()}
+async function saveVersion(){
+  if(!store||!store.podeEditar){toast('Entre no CINTESP para guardar versões.');return}
+  const nm=(($('#verName')||{}).value||'').trim().slice(0,80)||'Versão de '+quando(Date.now());
+  try{await store.salvarVersao(nm,JSON.parse(JSON.stringify(proj)));toast('Versão “'+nm+'” guardada');refreshVersions()}
+  catch(e){toast(e&&e.code==='quota_exceeded'?'Limite de versões atingido.':errMsg(e))}}
+function showBanner(html){const b=$('#banner');b.innerHTML=html;b.style.display=html?'block':'none'}
+function offerDraft(){const d=readDraft();if(d&&d.proj&&(!loadedAt||d.savedAt>loadedAt)&&JSON.stringify(d.proj)!==JSON.stringify(proj))
+  showBanner(`Há um rascunho seu, não salvo, de ${esc(quando(d.savedAt))}.<div class="row"><button class="btn pri" data-act="draftYes">Restaurar rascunho</button><button class="btn" data-act="draftNo">Descartar</button></div>`)}
+// Adaptador para o banco do artifact do Claude (mesma interface do Supabase).
+function claudeStore(db){return{nome:'claude',logado:true,podeEditar:true,loginUrl:'',
+  async carregar(){const s=await db.doc('projeto/atual').get();if(!s.exists)return null;const v=s.data()||{};return{proj:v.proj,salvoEm:+v.salvoEm||0,salvoPor:''}},
+  async salvar(p){const at=Date.now();await db.doc('projeto/atual').set({proj:p,salvoEm:at});return at},
+  ouvir(cb){return db.doc('projeto/atual').onSnapshot(s=>{if(!s.exists||s.metadata.hasPendingWrites)return;const v=s.data()||{};cb({proj:v.proj,salvoEm:+v.salvoEm||0,salvoPor:''})},()=>{})},
+  async versoes(){const q=await db.collection('versoes').orderBy('salvoEm','desc').limit(30).get();return q.docs.map(x=>{const v=x.data()||{};return{id:x.id,nome:String(v.nome||''),salvoEm:+v.salvoEm||0,salvoPor:'',proj:v.proj}})},
+  async salvarVersao(nome,p){await db.collection('versoes').add({nome,salvoEm:Date.now(),proj:p})}}}
+// Alguém salvou em outro computador.
+function onRemote(r){if(!r||r.salvoEm<=loadedAt)return;
+  if(!dirty){loadProj(r.proj,'Projeto atualizado por '+(r.salvoPor||'outra pessoa'));loadedAt=r.salvoEm}
+  else{pendingRemote=r;showBanner(esc(r.salvoPor||'Alguém da equipe')+' salvou uma versão nova do projeto.<div class="row"><button class="btn pri" data-act="remoteYes">Carregar a nova</button><button class="btn" data-act="remoteNo">Manter a minha</button></div>')}}
+// Quem não pode editar vê o botão "Entrar para editar" no lugar do "Modo edição".
+// Libera a página (equipe confirmada) e acerta a câmera, que nasceu com o palco escondido.
+function abrir(){document.body.classList.remove('travado');requestAnimationFrame(()=>{resize();goView('iso',true)})}
+// Acesso negado: a página continua travada e explica o porquê.
+function bloquear(s){const M={
+  'sem-projeto':['Abra pelo projeto','O Modelo 3D pertence a um projeto. Entre em Projetos, abra o projeto e clique em “Modelo 3D”.',['Ir para Projetos','/projetos']],
+  'sem-login':['Entre no CINTESP','Só a equipe do projeto vê este Modelo 3D. Entre com a sua conta para continuar.',['Entrar',s.loginUrl]],
+  'sem-acesso':['Acesso só para a equipe do projeto','Você não faz parte da equipe deste projeto. Se deveria fazer, peça ao responsável para incluir você.',['Voltar aos projetos','/projetos']]};
+  const [t,p,[lb,href]]=M[s.motivo]||M['sem-acesso'];$('#gateT').textContent=t;$('#gateP').textContent=p;
+  const a=document.createElement('a');a.textContent=lb;a.href=href;const g=$('#gateA');g.textContent='';g.appendChild(a)}
+function applyPerm(){const b=$('#bEdit');if(!store||store.podeEditar){b.textContent='Modo edição';return}
+  b.textContent=store.logado?'Somente leitura':'Entrar para editar'}
+// O módulo do site avisa pelo evento "reator-store" quando terminou de conectar.
+const waitSite=()=>new Promise(r=>{if(window.reatorStore!==undefined)return r(window.reatorStore);if(!document.querySelector('script[type=module]'))return r(null);
+  const t=setTimeout(()=>r(null),10000);addEventListener('reator-store',()=>{clearTimeout(t);r(window.reatorStore)},{once:true})});
+(async()=>{
+  const cl=window.claude;let s=null;
+  if(cl&&cl.use){try{const d=await cl.use('db');if(d)s=claudeStore(d)}catch(_){}}
+  if(!s)s=await waitSite();
+  if(!s){abrir();offerDraft();updStatus();return}
+  if(s.podeVer===false){bloquear(s);return}
+  store=s;abrir();applyPerm();
+  if(s.projetoUrl){const v=$('#voltar');v.href=s.projetoUrl;v.textContent='← Voltar ao projeto'}
+  if(s.projetoTitulo){$('#titulo').textContent='Modelo 3D — '+s.projetoTitulo;document.title='Modelo 3D — '+s.projetoTitulo+' · CINTESP.Br'}
+ status='Lendo o projeto salvo…';updStatus();
+  try{const r=await store.carregar();
+    if(r){loadProj(r.proj);loadedAt=r.salvoEm;status='Projeto carregado (salvo em '+quando(r.salvoEm)+(r.salvoPor?' por '+r.salvoPor:'')+').'}
+    else status='Projeto ainda não salvo pela equipe — este é o modelo inicial.'}
+  catch(e){status='Não consegui ler o projeto salvo ('+String(e&&(e.code||e.message)||'erro')+').'}
+  if(!store.podeEditar)status+=store.logado?' Seu usuário pode ver, mas ainda não pode editar.':' Entre no CINTESP para editar.';
+  updStatus();if(store.podeEditar)offerDraft();
+  try{store.ouvir(onRemote)}catch(_){}
+  refreshVersions();
+})();
+$('#banner').addEventListener('click',e=>{const a=e.target.dataset.act;if(!a)return;
+  if(a==='draftYes'){const d=readDraft();if(d){const before=JSON.stringify(proj);try{proj=clean(d.proj);undo.push(before);dirty=true;sync()}catch(_){}}}
+  if(a==='draftNo'){try{localStorage.removeItem(LS)}catch(_){}}
+  if(a==='remoteYes'&&pendingRemote){loadProj(pendingRemote.proj,'Versão da equipe carregada');loadedAt=pendingRemote.salvoEm}
+  if(a==='remoteNo'&&pendingRemote)loadedAt=pendingRemote.salvoEm;
+  pendingRemote=null;showBanner('')});
+async function exportJson(){const txt=JSON.stringify(proj,null,1);
+  try{const cl=window.claude;const dl=cl&&cl.use?await cl.use('downloads'):null;if(dl){await dl.save({filename:'reator-projeto.json',data:txt});return}}catch(_){}
+  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download='reator-projeto.json';a.click()}catch(_){toast('Use “Copiar JSON”.')}}
+$('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const p=clean(JSON.parse(r.result));change(()=>{proj=p});sel.clear();sync();toast('Projeto importado')}catch(err){toast('Arquivo inválido')}};r.readAsText(f);e.target.value=''});
+
+/* ======================================================================
+   Painel lateral: ficha técnica (visualizar) ou editor (modo edição)
+   ====================================================================== */
+const EYE='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+function sizeOf(id){const o=objs[id];if(!o)return null;const b=new THREE.Box3().setFromObject(o);if(b.isEmpty())return null;const s=b.getSize(V(0,0,0));return s.toArray().map(v=>Math.round(v))}
+function overview(){return `<span class="tag t-nova">Visão geral</span><h3>Reator em batelada de bancada</h3>
+<p>Clique numa peça para ver a ficha. Para mover, girar, mudar tamanho, apagar ou adicionar peças, ligue o <b>Modo edição</b>.</p>
+<div class="legend"><span class="tag t-foto">${TAGS.foto}</span><span class="tag t-diss">${TAGS.diss}</span><span class="tag t-nova">${TAGS.nova}</span></div>
+<dl style="margin-top:16px"><dt>Dimensões</dt><dd>800 × 500 × 1200 mm</dd><dt>Volume</dt><dd>1 L (700 mL úteis)</dd><dt>Temperatura</dt><dd>até 120 °C</dd><dt>Pressão</dt><dd>até 4 bar</dd><dt>Agitação</dt><dd>até 100 rpm</dd><dt>Adição</dt><dd>4 reagentes, 0–60 mL/min</dd><dt>Controle</dt><dd>placa Marlin + app (Wi-Fi)</dd><dt>Peças</dt><dd>${proj.items.length}</dd></dl>
+<p class="st" id="stTxt"></p>`}
+function specView(it){const T=TYPES[it.t],a={...defA(it.t),...it.a},sz=sizeOf(it.id);
+  return `<span class="tag t-${T.tag}">${TAGS[T.tag]}</span><h3>${esc(it.n)}</h3><p>${esc(T.info)}</p>
+  <dl>${T.specs(a).map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}${sz?`<dt>Tamanho total</dt><dd>${sz.join(' × ')} mm</dd>`:''}<dt>Conjunto</dt><dd>${esc(it.g)}</dd></dl>
+  ${T.mk?`<div class="mk"><b>Na placa Marlin</b>${esc(T.mk)}</div>`:''}${it.obs?`<div class="mk"><b>Observações da equipe</b>${esc(it.obs)}</div>`:''}
+  <div class="row"><button class="btn" data-act="focus">Aproximar</button><button class="btn" data-act="clear">Visão geral</button></div>`}
+function paramInput(id,p,v){const [k,lb,ty,,x1,x2,st]=p;let inp;
+  if(ty==='num')inp=`<input type="number" data-f="a:${k}" value="${esc(v)}" min="${x1}" max="${x2}" step="${st}">`;
+  else if(ty==='sel')inp=`<select data-f="a:${k}">${x1.map(o=>`<option${o==v?' selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else if(ty==='cor')inp=`<input type="color" data-f="a:${k}" value="${esc(v)}">`;
+  else inp=`<input data-f="a:${k}" value="${esc(v)}">`;
+  return `<label class="f"><span>${esc(lb)}</span>${inp}</label>`}
+function portLabel(id,pt){const o=byId(id);return (o?o.n:'?')+' · '+pt}
+function editView(it){const T=TYPES[it.t],a={...defA(it.t),...it.a},o=objs[it.id],ports=o?Object.keys(o.userData.ports):[];
+  const groups=[...new Set(proj.items.map(i=>i.g))];
+  let h=`<span class="tag t-${T.tag}">${esc(T.n)}</span><h3>${esc(it.n)}</h3>
+  <label class="f"><span>Nome</span><input data-f="n" value="${esc(it.n)}"></label>
+  <label class="f"><span>Conjunto</span><input data-f="g" value="${esc(it.g)}" list="grpList"><datalist id="grpList">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist></label>
+  <div class="f"><span>Posição X / Y / Z (mm)</span><div class="g3">${[0,1,2].map(i=>`<input type="number" step="5" data-f="p${i}" value="${it.p[i]}" aria-label="Posição ${'XYZ'[i]}">`).join('')}</div></div>
+  <div class="f"><span>Rotação X / Y / Z (graus)</span><div class="g3">${[0,1,2].map(i=>`<input type="number" step="15" data-f="r${i}" value="${it.r[i]}" aria-label="Rotação ${'XYZ'[i]}">`).join('')}</div></div>`;
+  if(T.P.length)h+=`<h4>Medidas e opções</h4>`+T.P.map(p=>paramInput(it.id,p,a[p[0]])).join('');
+  if(ports.length){h+=`<h4>Mangueiras</h4><div class="links">`;
+    proj.links.forEach((L,i)=>{if(L.a===it.id||L.b===it.id){const mine=L.a===it.id?L.pa:L.pb,oth=L.a===it.id?portLabel(L.b,L.pb):portLabel(L.a,L.pa);
+      h+=`<div><span>${esc(mine)} → ${esc(oth)} (${L.k})</span><button class="btn" data-act="unlink" data-i="${i}" aria-label="Remover mangueira">Remover</button></div>`}});
+    const opts=[];for(const x of proj.items){if(x.id===it.id||!objs[x.id])continue;for(const pt of Object.keys(objs[x.id].userData.ports))opts.push(`<option value="${esc(x.id)}|${esc(pt)}">${esc(x.n)} · ${esc(pt)}</option>`)}
+    h+=`</div><div class="g3" style="grid-template-columns:1fr 1.6fr .9fr"><select id="lkMine" aria-label="Conexão desta peça">${ports.map(p=>`<option>${esc(p)}</option>`).join('')}</select><select id="lkOther" aria-label="Ligar a">${opts.join('')}</select><select id="lkKind" aria-label="Tipo"><option value="reagente">reagente</option><option value="ar">ar</option></select></div>
+    <div class="row"><button class="btn" data-act="link">Ligar mangueira</button></div>`}
+  h+=`<label class="f"><span>Observações</span><textarea data-f="obs" placeholder="Ex.: comprar perfil 30x30 de 1,2 m">${esc(it.obs)}</textarea></label>
+  <div class="row"><button class="btn" data-act="focus">Aproximar</button><button class="btn" data-act="hide">${it.h?'Mostrar':'Ocultar'}</button><button class="btn" data-act="dup">Duplicar</button><button class="btn" data-act="del">Apagar</button><button class="btn" data-act="clear">Fechar</button></div>`;
+  return h}
+function multiView(){const its=[...sel].map(byId).filter(Boolean);
+  return `<h3>${its.length} peças selecionadas</h3><p>Arraste as setas para mover todas juntas, ou desloque por valores exatos:</p>
+  <div class="f"><span>Deslocar X / Y / Z (mm)</span><div class="g3"><input type="number" id="mvX" value="0" step="5" aria-label="Deslocar X"><input type="number" id="mvY" value="0" step="5" aria-label="Deslocar Y"><input type="number" id="mvZ" value="0" step="5" aria-label="Deslocar Z"></div></div>
+  <div class="row"><button class="btn pri" data-act="moveMulti">Deslocar</button></div>
+  <label class="f"><span>Colocar todas no conjunto</span><input id="mvG" placeholder="Nome do conjunto"></label><div class="row"><button class="btn" data-act="groupMulti">Aplicar conjunto</button></div>
+  <div class="row"><button class="btn" data-act="dup">Duplicar</button><button class="btn" data-act="hide">Ocultar/mostrar</button><button class="btn" data-act="del">Apagar</button><button class="btn" data-act="clear">Limpar seleção</button></div>
+  <ul class="plist">${its.map(i=>`<li><button class="nm" data-act="sel" data-id="${esc(i.id)}">${esc(i.n)}</button></li>`).join('')}</ul>`}
+function projectView(){const cats={};for(const k in TYPES)(cats[TYPES[k].cat]=cats[TYPES[k].cat]||[]).push(k);
+  const groups={};for(const i of proj.items)(groups[i.g]=groups[i.g]||[]).push(i);
+  return `<h3>Projeto</h3><p class="st" id="stTxt"></p>
+  <div class="row"><button class="btn pri" data-act="save">Salvar no projeto</button></div>
+  <div class="row"><input id="verName" placeholder="Nome da versão (opcional)" aria-label="Nome da versão"><button class="btn" data-act="saveVer">Salvar versão</button></div>
+  <h4>Adicionar peça</h4><div class="row"><select id="addType" aria-label="Tipo de peça" style="flex:1 1 180px;width:auto">${Object.entries(cats).map(([c,ks])=>`<optgroup label="${esc(c)}">${ks.map(k=>`<option value="${k}">${esc(TYPES[k].n)}</option>`).join('')}</optgroup>`).join('')}</select><button class="btn" data-act="add">Adicionar</button></div>
+  <h4>Peças (${proj.items.length})</h4>
+  ${Object.entries(groups).map(([g,its])=>`<details><summary>${esc(g)} (${its.length})</summary><ul class="plist">${its.map(i=>`<li><button class="nm${i.h?' off':''}" data-act="sel" data-id="${esc(i.id)}">${esc(i.n)}</button><button class="btn eye" data-act="eye" data-id="${esc(i.id)}" aria-label="${i.h?'Mostrar':'Ocultar'} ${esc(i.n)}" aria-pressed="${!i.h}">${EYE}</button></li>`).join('')}</ul></details>`).join('')}
+  <h4>Versões guardadas</h4>${store?(versions.length?`<ul class="plist">${versions.map(v=>`<li><span class="nm" style="cursor:default">${esc(v.nome)} · ${esc(new Date(+v.salvoEm||0).toLocaleDateString('pt-BR'))}${v.salvoPor?' · '+esc(v.salvoPor):''}</span><button class="btn" data-act="openVer" data-id="${esc(v.id)}">Abrir</button></li>`).join('')}</ul>`:'<p class="st">Nenhuma versão guardada ainda.</p>'):'<p class="st">Disponível quando a página está ligada ao banco do site.</p>'}
+  <h4>Arquivo</h4><div class="row"><button class="btn" data-act="export">Exportar JSON</button><button class="btn" data-act="copyJson">Copiar JSON</button><button class="btn" data-act="import">Importar JSON</button><button class="btn" data-act="reset">Modelo inicial</button></div>
+  <p class="st">Atalhos: setas e PageUp/PageDown movem 5 mm (Shift = 50), Delete apaga, Ctrl+D duplica, Ctrl+Z/Ctrl+Y desfazem, Esc limpa a seleção.</p>`}
+function renderSide(){
+  const one=sel.size===1?byId([...sel][0]):null;
+  if(editing)side.innerHTML=one?editView(one):sel.size>1?multiView():projectView();
+  else side.innerHTML=one?specView(one):sel.size>1?multiView():overview();
+  updStatus()}
+side.addEventListener('change',e=>{const el=e.target,f=el.dataset.f;if(!f||sel.size!==1)return;const id=[...sel][0];
+  change(()=>{const it=byId(id);if(!it)return;const v=el.value;
+    if(f==='n')it.n=v.slice(0,80)||it.n;else if(f==='g')it.g=v.slice(0,60)||it.g;else if(f==='obs')it.obs=v.slice(0,2000);
+    else if(f[0]==='p'&&f.length===2){const n=+v;if(Number.isFinite(n))it.p[+f[1]]=n}
+    else if(f[0]==='r'&&f.length===2){const n=+v;if(Number.isFinite(n))it.r[+f[1]]=n}
+    else if(f.startsWith('a:')){const tmp={...it.a,[f.slice(2)]:el.type==='number'?+v:v};it.a=cleanA(it.t,tmp)}})});
+side.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act,id=b.dataset.id;
+  if(a==='sel'){sel=new Set([id]);afterSel(true)}
+  else if(a==='eye'){change(()=>{const it=byId(id);if(it)it.h=!it.h})}
+  else if(a==='hide'){change(()=>{const its=[...sel].map(byId).filter(Boolean);const h=!its.every(i=>i.h);its.forEach(i=>i.h=h)})}
+  else if(a==='dup')dupSel();else if(a==='del')delSel();
+  else if(a==='clear'){sel.clear();afterSel(false);goView('iso')}
+  else if(a==='focus')focusSel();
+  else if(a==='unlink'){const i=+b.dataset.i;change(()=>proj.links.splice(i,1))}
+  else if(a==='link'){const [oid,opt]=($('#lkOther').value||'').split('|');const mine=$('#lkMine').value,k=$('#lkKind').value;if(!oid)return;
+    change(()=>proj.links.push({a:[...sel][0],pa:mine,b:oid,pb:opt,k}))}
+  else if(a==='moveMulti'){const d=[+$('#mvX').value||0,+$('#mvY').value||0,+$('#mvZ').value||0];change(()=>{for(const i of [...sel].map(byId).filter(Boolean))i.p=i.p.map((v,k)=>v+d[k])})}
+  else if(a==='groupMulti'){const g=$('#mvG').value.trim().slice(0,60);if(g)change(()=>{for(const i of [...sel].map(byId).filter(Boolean))i.g=g})}
+  else if(a==='save')saveShared();else if(a==='saveVer')saveVersion();
+  else if(a==='add'){const t=$('#addType').value;const nid=newId();const c=ctl.target;
+    change(()=>proj.items.push({id:nid,t,n:TYPES[t].n,g:'Novas peças',p:[Math.round(c.x/5)*5,Math.max(0,Math.round(c.y/5)*5),Math.round(c.z/5)*5],r:[0,0,0],a:defA(t),obs:'',h:false}));
+    sel=new Set([nid]);afterSel(true)}
+  else if(a==='openVer'){const v=versions.find(x=>x.id===id);if(v){try{const p=clean(v.proj);change(()=>{proj=p});sel.clear();sync();toast('Versão aberta — salve no projeto se quiser mantê-la')}catch(_){toast('Versão inválida')}}}
+  else if(a==='export')exportJson();
+  else if(a==='copyJson'){navigator.clipboard.writeText(JSON.stringify(proj)).then(()=>toast('JSON copiado'),()=>toast('Não foi possível copiar'))}
+  else if(a==='import')$('#fileIn').click();
+  else if(a==='reset'){change(()=>{proj=defaultProject()});sel.clear();sync();toast('Modelo inicial restaurado (Desfazer volta)')}});
+
+/* ---------- conjuntos (chips embaixo) ---------- */
+function renderChips(){const gs=[...new Set(proj.items.map(i=>i.g))];
+  chips.innerHTML='<span>Conjuntos:</span>'+gs.map(g=>{const on=sel.size&&proj.items.filter(i=>i.g===g).every(i=>sel.has(i.id))&&[...sel].every(id=>(byId(id)||{}).g===g);return `<button data-g="${esc(g)}" aria-pressed="${!!on}">${esc(g)}</button>`}).join('')}
+chips.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const g=b.dataset.g;
+  const ids=proj.items.filter(i=>i.g===g).map(i=>i.id);const on=b.getAttribute('aria-pressed')==='true';
+  sel=on?new Set():new Set(ids);afterSel(!on)});
+
+/* ======================================================================
+   Gizmo de mover / girar (TransformControls)
+   ====================================================================== */
+const tc=new THREE.TransformControls(cam,R.domElement);tc.setSize(.8);tc.setTranslationSnap(5);tc.setRotationSnap(15*D);scene.add(tc);
+const pivot=new THREE.Object3D();scene.add(pivot);
+let dragBefore=null,dragStart=null,pivotStart=null;
+function reattach(){
+  if(!editing||!sel.size){tc.detach();return}
+  if(sel.size===1){const o=objs[[...sel][0]];if(o&&o.visible)tc.attach(o);else tc.detach();return}
+  const c=V(0,0,0);let n=0;for(const id of sel){const o=objs[id];if(o){c.add(o.position);n++}}if(!n){tc.detach();return}
+  pivot.position.copy(c.multiplyScalar(1/n));pivot.rotation.set(0,0,0);tc.setMode('translate');tc.attach(pivot)}
+tc.addEventListener('dragging-changed',e=>{ctl.enabled=!e.value;
+  if(e.value){dragBefore=JSON.stringify(proj);dragStart={};for(const id of sel){const it=byId(id);if(it)dragStart[id]=it.p.slice()}pivotStart=pivot.position.clone()}
+  else{if(dragBefore&&JSON.stringify(proj)!==dragBefore){undo.push(dragBefore);redo=[];markDirty();if(dims.visible)makeDims();renderSide()}dragBefore=null}});
+tc.addEventListener('objectChange',()=>{
+  if(sel.size===1){const id=[...sel][0],it=byId(id),o=objs[id];if(!it||!o)return;
+    it.p=o.position.toArray().map(r5);it.r=[o.rotation.x,o.rotation.y,o.rotation.z].map(v=>Math.round(v/D*10)/10)}
+  else{const d=pivot.position.clone().sub(pivotStart);for(const id in dragStart){const it=byId(id),o=objs[id];if(!it||!o)continue;it.p=dragStart[id].map((v,k)=>r5(v+d.getComponent(k)));o.position.set(...it.p)}}
+  rebuildLinks();
+  if(sel.size===1)[0,1,2].forEach(i=>{const inp=side.querySelector(`[data-f=p${i}]`);if(inp)inp.value=byId([...sel][0]).p[i];const ir=side.querySelector(`[data-f=r${i}]`);if(ir)ir.value=byId([...sel][0]).r[i]})});
+
+/* ======================================================================
+   Seleção, clique e passar o mouse
+   ====================================================================== */
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2();
+function pick(e){const r=cv.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,cam);
+  const h=ray.intersectObjects(meshes,false).find(h=>{let o=h.object;while(o&&o!==root){if(!o.visible)return false;o=o.parent}return !(xray&&h.object.userData.xr)});return h?h.object.userData.id:null}
+function afterSel(focus){renderSide();renderChips();reattach();updBtns();if(focus&&sel.size)focusSel()}
+let down=null,downGizmo=false;const tip=$('#tip');
+cv.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY];downGizmo=!!(tc.object&&tc.axis)});
+cv.addEventListener('pointerup',e=>{if(down&&!downGizmo&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<6){const id=pick(e);
+    if(e.shiftKey||e.ctrlKey||e.metaKey){if(id){sel.has(id)?sel.delete(id):sel.add(id)}}else sel=id?new Set([id]):new Set();afterSel(false)}down=null});
+cv.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons||tc.dragging){tip.style.display='none';return}
+  hover=pick(e);const r=wrap.getBoundingClientRect();const it=hover&&byId(hover);
+  if(it){tip.textContent=it.n;tip.style.display='block';tip.style.left=Math.min(e.clientX-r.left+14,r.width-tip.offsetWidth-6)+'px';tip.style.top=(e.clientY-r.top+16)+'px';cv.style.cursor='pointer'}
+  else{tip.style.display='none';cv.style.cursor=''}});
+cv.addEventListener('pointerleave',()=>{hover=null;tip.style.display='none'});
+ctl.addEventListener('start',()=>{camGoal=null;if(ctl.autoRotate){ctl.autoRotate=false;$('#bRot').setAttribute('aria-pressed','false')}});
+document.addEventListener('keydown',e=>{
+  if(!editing||/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
+  const k=e.key,ctrl=e.ctrlKey||e.metaKey;
+  if(ctrl&&k.toLowerCase()==='z'){e.preventDefault();doUndo();return}
+  if(ctrl&&k.toLowerCase()==='y'){e.preventDefault();doRedo();return}
+  if(!sel.size)return;
+  if(ctrl&&k.toLowerCase()==='d'){e.preventDefault();dupSel();return}
+  if(k==='Delete'||k==='Backspace'){e.preventDefault();delSel();return}
+  if(k==='Escape'){sel.clear();afterSel(false);return}
+  const s=e.shiftKey?50:5,mv={ArrowLeft:[-s,0,0],ArrowRight:[s,0,0],ArrowUp:[0,0,-s],ArrowDown:[0,0,s],PageUp:[0,s,0],PageDown:[0,-s,0]}[k];
+  if(mv){e.preventDefault();change(()=>{for(const it of [...sel].map(byId).filter(Boolean))it.p=it.p.map((v,i)=>v+mv[i])})}});
+
+/* ======================================================================
+   Câmera
+   ====================================================================== */
+let camGoal=null,tgtGoal=null;
+function modelBox(){const b=new THREE.Box3();for(const it of proj.items)if(it.t!=='bancada'&&!it.h&&objs[it.id])b.expandByObject(objs[it.id]);return b}
+const VIEWS={iso:[.58,.36,.73],front:[0,.12,1],side:[1,.12,0],top:[0,1,.002]};
+function goView(v,instant){const b=modelBox(),c=b.isEmpty()?V(0,500,0):b.getCenter(V(0,0,0)),sz=b.isEmpty()?1200:b.getSize(V(0,0,0)).length();
+  const dist=sz*2.3*Math.max(1,.95/(cam.aspect||1));tgtGoal=c.clone().add(V(0,-80,0));camGoal=tgtGoal.clone().add(V(...VIEWS[v]).normalize().multiplyScalar(dist));
+  if(instant){cam.position.copy(camGoal);ctl.target.copy(tgtGoal);camGoal=null}}
+function focusSel(){const b=new THREE.Box3();for(const id of sel)if(objs[id])b.expandByObject(objs[id]);if(b.isEmpty())return;
+  const c=b.getCenter(V(0,0,0)),sz=b.getSize(V(0,0,0)).length(),dir=cam.position.clone().sub(ctl.target).normalize();
+  tgtGoal=c;camGoal=c.clone().add(dir.multiplyScalar(Math.min(Math.max(sz*2.6,500),5000)))}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>goView(b.dataset.v)));
+
+/* ======================================================================
+   Cotas automáticas (caixa total do reator, sem a bancada)
+   ====================================================================== */
+const LM=new THREE.LineBasicMaterial({color:0xf2c230,depthTest:false});
+function label(t){const c=document.createElement('canvas');c.width=512;c.height=112;const g=c.getContext('2d');
+  g.fillStyle='rgba(12,14,16,.88)';g.fillRect(56,10,400,92);g.fillStyle='#f2c230';g.font='600 52px Barlow, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(t,256,58);
+  const tx=new THREE.CanvasTexture(c);tx.encoding=THREE.sRGBEncoding;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,depthTest:false}));sp.scale.set(300,66,1);sp.renderOrder=9;return sp}
+function line(a,b){const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints([a,b]),LM);l.renderOrder=8;dims.add(l)}
+function makeDims(){dims.children.slice().forEach(c=>{dims.remove(c);if(c.geometry)c.geometry.dispose();if(c.material&&c.material!==LM){if(c.material.map)c.material.map.dispose();c.material.dispose()}});
+  const b=modelBox();if(b.isEmpty())return;const{min:n,max:x}=b,o=70,y0=Math.max(n.y,0)+2;
+  const dim=(a,c,t,ex)=>{line(a,c);ex.forEach(([p,q])=>line(p,q));const s=label(t);s.position.copy(a.clone().add(c).multiplyScalar(.5));dims.add(s)};
+  dim(V(n.x,y0,x.z+o),V(x.x,y0,x.z+o),Math.round(x.x-n.x)+' mm',[[V(n.x,y0,x.z),V(n.x,y0,x.z+o+20)],[V(x.x,y0,x.z),V(x.x,y0,x.z+o+20)]]);
+  dim(V(n.x-o,y0,n.z),V(n.x-o,y0,x.z),Math.round(x.z-n.z)+' mm',[[V(n.x,y0,n.z),V(n.x-o-20,y0,n.z)],[V(n.x,y0,x.z),V(n.x-o-20,y0,x.z)]]);
+  dim(V(x.x+o,y0,x.z),V(x.x+o,x.y,x.z),Math.round(x.y-y0+2)+' mm',[[V(x.x,x.y,x.z),V(x.x+o+20,x.y,x.z)]])}
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{if(dims.visible)makeDims()});
+
+/* ======================================================================
+   Botões da barra
+   ====================================================================== */
+const tog=(b,v)=>b.setAttribute('aria-pressed',String(!!v));
+function updBtns(){$('#bUndo').disabled=!undo.length;$('#bRedo').disabled=!redo.length;$('#bDup').disabled=$('#bDel').disabled=!sel.size;$('#bTurn').disabled=sel.size>1;
+  if(sel.size>1&&tc.getMode()==='rotate'){tc.setMode('translate');tog($('#bMove'),true);tog($('#bTurn'),false)}}
+$('#bEdit').onclick=e=>{if(store&&!store.podeEditar){if(store.logado)toast('Para editar, peça ao responsável do projeto para liberar a permissão “Modelo 3D”.');else location.href=store.loginUrl;return}
+  editing=!editing;tog(e.currentTarget,editing);stage.classList.toggle('editing',editing);
+  $('#hint').textContent=editing?'Clique numa peça · arraste as setas · Shift + clique seleciona várias':'Arraste para girar · role para zoom · clique numa peça';
+  if(editing&&ctl.autoRotate){ctl.autoRotate=false;tog($('#bRot'),false)}reattach();renderSide()};
+$('#bRot').onclick=e=>{ctl.autoRotate=!ctl.autoRotate;tog(e.currentTarget,ctl.autoRotate)};
+function applyX(){for(const m of meshes)if(m.userData.xr){m.material.transparent=xray||m.userData.tr0;m.material.opacity=xray?.12:m.userData.op0;m.material.depthWrite=!m.material.transparent;m.castShadow=!xray&&!m.userData.tr0;m.material.needsUpdate=true}}
+$('#bX').onclick=e=>{xray=!xray;tog(e.currentTarget,xray);applyX()};
+$('#bDim').onclick=e=>{dims.visible=!dims.visible;tog(e.currentTarget,dims.visible);if(dims.visible)makeDims()};
+$('#bMove').onclick=()=>{tc.setMode('translate');tog($('#bMove'),true);tog($('#bTurn'),false)};
+$('#bTurn').onclick=()=>{if(sel.size>1)return;tc.setMode('rotate');tog($('#bTurn'),true);tog($('#bMove'),false)};
+$('#bUndo').onclick=doUndo;$('#bRedo').onclick=doRedo;$('#bDup').onclick=dupSel;$('#bDel').onclick=delSel;
+
+/* ======================================================================
+   Simulação de um ciclo (usa as peças que existirem no projeto)
+   ====================================================================== */
+const phase=$('#phase');let simT=-1,simLift=0;
+$('#bSim').onclick=e=>{if(simT>=0){simT=-1;phase.style.display='none';tog(e.currentTarget,false);return}simT=0;simLift=0;tog(e.currentTarget,true);phase.style.display='block'};
+const ofType=t=>proj.items.filter(i=>i.t===t&&!i.h&&objs[i.id]);
+function simStep(dt,glow){
+  simT+=dt;const t=simT,pumps=ofType('bomba'),ag=ofType('agitador')[0],A=ag&&objs[ag.id].userData.anim;
+  const re=ofType('reator')[0],ar=ofType('bombaAr')[0],vs=ofType('valvula'),pn=ofType('painel')[0],led=pn&&objs[pn.id].userData.anim.led||{};
+  const np=Math.max(pumps.length,1),T1=1.5,T2=T1+np*1.6,T3=T2+2,T4=T3+6,T5=T4+2,T6=T5+3.5,T7=T6+2;
+  const ease=to=>{simLift+=(to-simLift)*Math.min(1,dt*3)};let msg='',stir=0;
+  if(t<T1){ease(1);msg='Início · G28 Z — agitador recolhido'}
+  else if(t<T2){const p=Math.min(np-1,Math.floor((t-T1)/1.6));if(pumps[p]){objs[pumps[p].id].userData.anim.rotor.rotation.z-=dt*7;glow.set(pumps[p].id,0x1a2c55)}msg=`Dosagem — bomba ${p+1} (T${p} · G1 E…)`}
+  else if(t<T3){ease(0);msg='Agitador desce para dentro do vaso (G1 Z0)'}
+  else if(t<T4){stir=9;if(re)glow.set(re.id,0x5a2000);if(led.red)glow.m.set(led.red,0xff2020);if(led.yellow)glow.m.set(led.yellow,0xffc000);msg='Agitação (M3 S60) + aquecimento com PID (M109 S80)'}
+  else if(t<T5){ease(1);msg='Agitador sobe e sai da mistura (G1 Z120)'}
+  else if(t<T6){if(ar)glow.set(ar.id,0x10355f);if(vs[0])glow.set(vs[0].id,0x10355f);if(led.yellow)glow.m.set(led.yellow,0xffc000);msg='Pressurização — bomba de ar + válvula de entrada'}
+  else if(t<T7){if(vs[1])glow.set(vs[1].id,0x10355f);msg='Fim — válvula de alívio libera a pressão'}
+  else{simT=-1;phase.style.display='none';tog($('#bSim'),false)}
+  if(A){A.move.position.y=(simT<0?(+ag.a.pos):simLift)*A.curso;if(stir)A.spin.rotation.y+=dt*stir}
+  if(led.green)glow.m.set(led.green,0x20ff60);
+  if(msg)phase.textContent=msg}
+
+/* ======================================================================
+   Laço de desenho
+   ====================================================================== */
+function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(wrap);resize();
+sync();goView('iso',true);
+const clock=new THREE.Clock();
+function loop(){
+  requestAnimationFrame(loop);const dt=Math.min(clock.getDelta(),.1);
+  const glow=new Map();glow.m=new Map();if(simT>=0)simStep(dt,glow);
+  if(camGoal){cam.position.lerp(camGoal,.09);ctl.target.lerp(tgtGoal,.09);if(cam.position.distanceTo(camGoal)<2)camGoal=null}
+  for(const m of meshes){const id=m.userData.id;let e=m.userData.e0;
+    if(glow.has(id))e=glow.get(id);if(glow.m.has(m))e=glow.m.get(m);
+    if(sel.has(id))e=0x6b4a00;else if(id===hover)e=0x2c2410;
+    m.material.emissive.setHex(e)}
+  ctl.update();R.render(scene,cam)}
+$('#load').remove();loop();
+}
+}
+</script>
+</body>
+</html>
